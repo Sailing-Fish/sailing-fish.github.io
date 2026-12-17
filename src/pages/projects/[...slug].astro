@@ -1,0 +1,136 @@
+---
+import { render } from 'astro:content';
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import TableOfContents from '@/components/TableOfContents.astro';
+import ReadingProgress from '@/components/ReadingProgress.astro';
+import ArticleEnhancements from '@/components/ArticleEnhancements.astro';
+import { SITE } from '@/data/site';
+import { getAllProjects } from '@/utils/content';
+
+export async function getStaticPaths() {
+  const projects = await getAllProjects();
+  return projects.map((project) => ({
+    params: { slug: project.id },
+    props: { project },
+  }));
+}
+
+const { project } = Astro.props;
+const { Content, headings } = await render(project);
+
+const statusLabel: Record<string, string> = {
+  active: '进行中',
+  completed: '已完成',
+  archived: '已归档',
+};
+---
+
+<BaseLayout
+  title={`${project.data.title} — Projects — ${SITE.brand}`}
+  description={project.data.description}
+  ogType="article"
+>
+  <ReadingProgress />
+
+  <article
+    class="mx-auto max-w-5xl px-5 sm:px-8"
+    data-pagefind-body
+    data-pagefind-meta={`title:${project.data.title}`}
+  >
+    <span class="hidden" data-pagefind-meta="type:Project"></span>
+
+    <a
+      href="/projects"
+      class="inline-flex items-center gap-1.5 font-mono-meta text-xs text-[var(--fg-muted)] transition-colors hover:text-[var(--accent)]"
+    >
+      ← Projects
+    </a>
+
+    <header class="mt-6 max-w-3xl border-b border-[var(--border)] pb-8">
+      <div class="flex flex-wrap items-center gap-3 font-mono-meta text-xs text-[var(--fg-faint)]">
+        <span>{project.data.period ?? project.data.date.getFullYear()}</span>
+        <span>·</span>
+        <span class="inline-flex items-center gap-1.5 text-[var(--fg-muted)]">
+          <span
+            class:list={[
+              'h-1.5 w-1.5 rounded-full',
+              project.data.status === 'active' ? 'bg-[var(--signal)]' : 'bg-[var(--fg-faint)]',
+            ]}
+          />
+          {statusLabel[project.data.status]}
+        </span>
+      </div>
+
+      <h1 class="mt-4 font-serif-display text-3xl font-medium leading-[1.2] tracking-tight text-[var(--fg)] sm:text-[2.45rem]">
+        {project.data.title}
+      </h1>
+
+      <p class="mt-4 text-[1.03rem] leading-relaxed text-[var(--fg-muted)]">
+        {project.data.description}
+      </p>
+
+      <div class="mt-6 flex flex-wrap items-center gap-3">
+        {
+          project.data.github && (
+            <a
+              href={project.data.github}
+              target="_blank"
+              rel="noopener noreferrer"
+              class="inline-flex items-center gap-1.5 rounded-md border border-[var(--border-strong)] bg-[var(--bg-card)] px-3 py-1.5 font-mono-meta text-xs text-[var(--fg)] transition-colors hover:border-[var(--accent)] hover:text-[var(--accent)]"
+            >
+              GitHub 仓库 ↗
+            </a>
+          )
+        }
+        {
+          project.data.demo && (
+            <a
+              href={project.data.demo}
+              target="_blank"
+              rel="noopener noreferrer"
+              class="inline-flex items-center gap-1.5 rounded-md border border-[var(--border)] bg-[var(--bg-card)] px-3 py-1.5 font-mono-meta text-xs text-[var(--fg-muted)] transition-colors hover:border-[var(--accent)] hover:text-[var(--accent)]"
+            >
+              在线演示 ↗
+            </a>
+          )
+        }
+        {
+          project.data.paper && (
+            <a
+              href={project.data.paper}
+              target="_blank"
+              rel="noopener noreferrer"
+              class="inline-flex items-center gap-1.5 rounded-md border border-[var(--border)] bg-[var(--bg-card)] px-3 py-1.5 font-mono-meta text-xs text-[var(--fg-muted)] transition-colors hover:border-[var(--accent)] hover:text-[var(--accent)]"
+            >
+              文档 / 报告 ↗
+            </a>
+          )
+        }
+      </div>
+
+      {
+        project.data.stack.length > 0 && (
+          <div class="mt-5 flex flex-wrap gap-1.5">
+            {project.data.stack.map((tech) => (
+              <span class="rounded border border-[var(--border)] bg-[var(--bg-card)] px-2 py-0.5 font-mono-meta text-[11px] text-[var(--fg-muted)]">
+                {tech}
+              </span>
+            ))}
+          </div>
+        )
+      }
+    </header>
+
+    <div class="mt-10 grid grid-cols-1 gap-12 lg:grid-cols-[minmax(0,1fr)_13.5rem]">
+      <div class="min-w-0 max-w-[44rem]">
+        <TableOfContents headings={headings} mode="mobile" />
+        <div class="prose-editorial">
+          <Content />
+        </div>
+      </div>
+      <TableOfContents headings={headings} mode="desktop" />
+    </div>
+  </article>
+
+  <ArticleEnhancements />
+</BaseLayout>

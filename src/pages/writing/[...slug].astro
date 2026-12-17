@@ -1,0 +1,191 @@
+---
+import { render } from 'astro:content';
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import TableOfContents from '@/components/TableOfContents.astro';
+import ReadingProgress from '@/components/ReadingProgress.astro';
+import ArticleEnhancements from '@/components/ArticleEnhancements.astro';
+import { SITE } from '@/data/site';
+import { getPublishedPosts, formatDate, estimateReadingTime } from '@/utils/content';
+
+export async function getStaticPaths() {
+  const posts = await getPublishedPosts();
+  return posts.map((post, index) => ({
+    params: { slug: post.id },
+    props: {
+      post,
+      allPosts: posts,
+      newerPost: index > 0 ? posts[index - 1] : null,
+      olderPost: index < posts.length - 1 ? posts[index + 1] : null,
+    },
+  }));
+}
+
+const { post, allPosts, newerPost, olderPost } = Astro.props;
+const { Content, headings } = await render(post);
+const readingMinutes = estimateReadingTime(post.body);
+
+const seriesPosts = post.data.series
+  ? allPosts
+      .filter((p) => p.data.series === post.data.series)
+      .sort((a, b) => {
+        const oa = a.data.seriesOrder ?? 999;
+        const ob = b.data.seriesOrder ?? 999;
+        if (oa !== ob) return oa - ob;
+        return a.data.date.getTime() - b.data.date.getTime();
+      })
+  : [];
+
+const seriesIndex = seriesPosts.findIndex((p) => p.id === post.id);
+---
+
+<BaseLayout
+  title={`${post.data.title} — ${SITE.brand}`}
+  description={post.data.description}
+  ogType="article"
+>
+  <ReadingProgress />
+
+  <article
+    class="mx-auto max-w-5xl px-5 sm:px-8"
+    data-pagefind-body
+    data-pagefind-meta={`title:${post.data.title}`}
+  >
+    <span class="hidden" data-pagefind-meta="type:Writing"></span>
+
+    <a
+      href="/writing"
+      class="inline-flex items-center gap-1.5 font-mono-meta text-xs text-[var(--fg-muted)] transition-colors hover:text-[var(--accent)]"
+    >
+      ← Writing
+    </a>
+
+    <!-- Article Header -->
+    <header class="mt-6 max-w-3xl border-b border-[var(--border)] pb-8">
+      <div class="flex flex-wrap items-center gap-x-3 gap-y-1 font-mono-meta text-xs text-[var(--fg-faint)]">
+        <time datetime={post.data.date.toISOString()}>{formatDate(post.data.date)}</time>
+        {
+          post.data.updated && (
+            <>
+              <span>·</span>
+              <span>更新于 {formatDate(post.data.updated)}</span>
+            </>
+          )
+        }
+        <span>·</span>
+        <span class="text-[var(--signal)]">{post.data.category}</span>
+        <span>·</span>
+        <span>约 {readingMinutes} 分钟</span>
+      </div>
+
+      <h1 class="mt-4 font-serif-display text-3xl font-medium leading-[1.22] tracking-tight text-[var(--fg)] sm:text-[2.35rem]">
+        {post.data.title}
+      </h1>
+
+      <p class="mt-4 text-[1.02rem] leading-relaxed text-[var(--fg-muted)]">
+        {post.data.description}
+      </p>
+
+      {
+        post.data.tags.length > 0 && (
+          <div class="mt-5 flex flex-wrap gap-2">
+            {post.data.tags.map((tag) => (
+              <span class="rounded border border-[var(--border)] bg-[var(--bg-card)] px-2 py-0.5 font-mono-meta text-[11px] text-[var(--fg-muted)]">
+                #{tag}
+              </span>
+            ))}
+          </div>
+        )
+      }
+    </header>
+
+    <!-- Main 2-column reading layout -->
+    <div class="mt-10 grid grid-cols-1 gap-12 lg:grid-cols-[minmax(0,1fr)_13.5rem]">
+      <div class="min-w-0 max-w-[44rem]">
+        <!-- Mobile collapsible TOC -->
+        <TableOfContents headings={headings} mode="mobile" />
+
+        <!-- Series Navigation Card -->
+        {
+          post.data.series && seriesPosts.length > 1 && (
+            <nav
+              class="mb-9 rounded-xl border border-[var(--border)] bg-[var(--bg-card)] p-5"
+              aria-label="系列文章目录"
+            >
+              <div class="flex items-baseline justify-between gap-2">
+                <p class="font-mono-meta text-[11px] tracking-wider uppercase text-[var(--accent)]">
+                  Series · {post.data.series}
+                </p>
+                <span class="font-mono-meta text-[11px] text-[var(--signal)]">
+                  {seriesIndex + 1} / {seriesPosts.length}
+                </span>
+              </div>
+              <ol class="mt-3 space-y-1.5 text-sm">
+                {seriesPosts.map((sp, i) => {
+                  const isCurrent = sp.id === post.id;
+                  return (
+                    <li class="flex items-baseline gap-2.5">
+                      <span class="font-mono-meta text-[11px] text-[var(--fg-faint)]">
+                        {String(sp.data.seriesOrder ?? i + 1).padStart(2, '0')}
+                      </span>
+                      {isCurrent ? (
+                        <span class="font-medium text-[var(--fg)]">{sp.data.title}</span>
+                      ) : (
+                        <a
+                          href={`/writing/${sp.id}`}
+                          class="text-[var(--fg-muted)] transition-colors hover:text-[var(--accent)]"
+                        >
+                          {sp.data.title}
+                        </a>
+                      )}
+                    </li>
+                  );
+                })}
+              </ol>
+            </nav>
+          )
+        }
+
+        <!-- Prose Body -->
+        <div class="prose-editorial">
+          <Content />
+        </div>
+
+        <!-- Prev / Next Post Navigation -->
+        <nav
+          class="mt-16 grid gap-4 border-t border-[var(--border)] pt-8 sm:grid-cols-2"
+          aria-label="上下篇导航"
+        >
+          <div>
+            {
+              olderPost && (
+                <a href={`/writing/${olderPost.id}`} class="group block rounded-lg p-2 -ml-2 transition-colors hover:bg-[var(--bg-card)]">
+                  <span class="font-mono-meta text-[11px] text-[var(--fg-faint)]">← 上一篇</span>
+                  <p class="mt-1 text-sm font-medium text-[var(--fg)] transition-colors group-hover:text-[var(--accent)]">
+                    {olderPost.data.title}
+                  </p>
+                </a>
+              )
+            }
+          </div>
+          <div class="sm:text-right">
+            {
+              newerPost && (
+                <a href={`/writing/${newerPost.id}`} class="group block rounded-lg p-2 -mr-2 transition-colors hover:bg-[var(--bg-card)]">
+                  <span class="font-mono-meta text-[11px] text-[var(--fg-faint)]">下一篇 →</span>
+                  <p class="mt-1 text-sm font-medium text-[var(--fg)] transition-colors group-hover:text-[var(--accent)]">
+                    {newerPost.data.title}
+                  </p>
+                </a>
+              )
+            }
+          </div>
+        </nav>
+      </div>
+
+      <!-- Sticky Right TOC -->
+      <TableOfContents headings={headings} mode="desktop" />
+    </div>
+  </article>
+
+  <ArticleEnhancements />
+</BaseLayout>

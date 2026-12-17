@@ -1,0 +1,208 @@
+---
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import ProjectVisual from '@/components/ProjectVisual.astro';
+import { SITE, SMALL_EXPERIMENTS } from '@/data/site';
+import { getAllProjects } from '@/utils/content';
+
+const projects = await getAllProjects();
+const featuredProjects = projects.filter((p) => p.data.featured);
+const otherProjects = projects.filter((p) => !p.data.featured);
+
+const statusLabel: Record<string, string> = {
+  active: '进行中',
+  completed: '已完成',
+  archived: '已归档',
+};
+
+function getVisualVariant(id: string): 'nav' | 'swarm' | 'chart' {
+  if (id.includes('nav') || id.includes('rover')) return 'nav';
+  if (id.includes('boids') || id.includes('swarm')) return 'swarm';
+  return 'chart';
+}
+---
+
+<BaseLayout title={`Projects — ${SITE.brand}`} description="Sailing 的精选作品集、Robotics & AI 项目复盘与小实验。">
+  <div class="mx-auto max-w-5xl px-5 sm:px-8">
+    <header class="max-w-2xl">
+      <div class="flex items-center gap-2 font-mono-meta text-xs tracking-wider uppercase text-[var(--accent)]">
+        <span class="inline-block h-1.5 w-1.5 rounded-full bg-[var(--signal)]"></span>
+        <span>Portfolio · Building & Learning</span>
+      </div>
+      <h1 class="mt-3 font-serif-display text-3xl font-medium tracking-tight text-[var(--fg)] sm:text-4xl">
+        Projects
+      </h1>
+      <p class="mt-3 text-[0.97rem] leading-relaxed text-[var(--fg-muted)]">
+        重点项目附带架构设计与踩坑复盘；平时写的工具脚本、算法可视化与课程实验收在下方清单里。
+      </p>
+    </header>
+
+    <!-- Tier 1: Featured Projects -->
+    <section class="mt-12" aria-labelledby="featured-projects-heading">
+      <h2
+        id="featured-projects-heading"
+        class="border-b border-[var(--border)] pb-3 font-mono-meta text-xs tracking-wider uppercase text-[var(--fg-muted)]"
+      >
+        Featured · 精选项目
+      </h2>
+
+      <div class="mt-7 grid gap-6 md:grid-cols-2">
+        {
+          featuredProjects.map((project, idx) => (
+            <article class="surface-card group flex flex-col justify-between overflow-hidden rounded-xl">
+              <div>
+                <ProjectVisual variant={getVisualVariant(project.id)} />
+
+                <div class="p-6">
+                  <div class="flex items-center justify-between gap-3 font-mono-meta text-[11px] text-[var(--fg-faint)]">
+                    <span>{String(idx + 1).padStart(2, '0')} · {project.data.period ?? project.data.date.getFullYear()}</span>
+                    <span class="inline-flex items-center gap-1.5">
+                      <span
+                        class:list={[
+                          'h-1.5 w-1.5 rounded-full',
+                          project.data.status === 'active'
+                            ? 'bg-[var(--signal)]'
+                            : 'bg-[var(--fg-faint)]',
+                        ]}
+                      />
+                      {statusLabel[project.data.status]}
+                    </span>
+                  </div>
+
+                  <h3 class="mt-3 font-serif-display text-2xl font-medium tracking-tight text-[var(--fg)] transition-colors group-hover:text-[var(--accent)]">
+                    <a href={`/projects/${project.id}`}>{project.data.title}</a>
+                  </h3>
+
+                  <p class="mt-2.5 text-sm leading-relaxed text-[var(--fg-muted)]">
+                    {project.data.description}
+                  </p>
+
+                  <div class="mt-5 flex flex-wrap gap-1.5">
+                    {project.data.stack.map((tech) => (
+                      <span class="rounded border border-[var(--border)] bg-[var(--bg)] px-2 py-0.5 font-mono-meta text-[11px] text-[var(--fg-muted)]">
+                        {tech}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              <div class="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border)]/80 bg-[var(--bg-elevated)]/35 px-6 py-4 font-mono-meta text-xs">
+                <a
+                  href={`/projects/${project.id}`}
+                  class="text-[var(--fg)] underline decoration-[var(--border-strong)] underline-offset-4 transition-colors hover:text-[var(--accent)] hover:decoration-[var(--accent)]"
+                >
+                  阅读项目复盘 →
+                </a>
+
+                <div class="flex items-center gap-4 text-[var(--fg-muted)]">
+                  {project.data.github && (
+                    <a
+                      href={project.data.github}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      class="transition-colors hover:text-[var(--accent)]"
+                    >
+                      GitHub ↗
+                    </a>
+                  )}
+                  {project.data.demo && (
+                    <a
+                      href={project.data.demo}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      class="transition-colors hover:text-[var(--accent)]"
+                    >
+                      Demo ↗
+                    </a>
+                  )}
+                </div>
+              </div>
+            </article>
+          ))
+        }
+      </div>
+    </section>
+
+    {
+      otherProjects.length > 0 && (
+        <section class="mt-14">
+          <h2 class="border-b border-[var(--border)] pb-3 font-mono-meta text-xs tracking-wider uppercase text-[var(--fg-muted)]">
+            More Projects
+          </h2>
+          <ul class="mt-3 divide-y divide-[var(--border)]/70">
+            {otherProjects.map((project) => (
+              <li class="py-4">
+                <a
+                  href={`/projects/${project.id}`}
+                  class="group flex flex-col gap-1 sm:flex-row sm:items-baseline sm:justify-between"
+                >
+                  <span class="font-medium text-[var(--fg)] transition-colors group-hover:text-[var(--accent)]">
+                    {project.data.title}
+                  </span>
+                  <span class="font-mono-meta text-xs text-[var(--fg-faint)]">
+                    {project.data.period ?? project.data.date.getFullYear()}
+                  </span>
+                </a>
+                <p class="mt-1 text-sm text-[var(--fg-muted)]">{project.data.tagline}</p>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )
+    }
+
+    <!-- Tier 2: Compact Experiments & Coursework -->
+    <section class="mt-16" data-scroll-reveal aria-labelledby="experiments-heading">
+      <div class="border-b border-[var(--border)] pb-3">
+        <h2
+          id="experiments-heading"
+          class="font-mono-meta text-xs tracking-wider uppercase text-[var(--fg-muted)]"
+        >
+          Experiments & Coursework · 小实验与练习
+        </h2>
+      </div>
+
+      <div class="mt-5 overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--bg-card)]">
+        <ul class="divide-y divide-[var(--border)]/75">
+          {
+            SMALL_EXPERIMENTS.map((item) => (
+              <li class="px-5 py-4 transition-colors hover:bg-[var(--bg-elevated)]/40">
+                <div class="flex flex-col gap-2 sm:flex-row sm:items-baseline sm:justify-between sm:gap-6">
+                  <div class="min-w-0">
+                    <div class="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                      <span class="font-mono-meta text-xs text-[var(--fg-faint)]">{item.year}</span>
+                      {item.url ? (
+                        <a
+                          href={item.url}
+                          target={item.url.startsWith('http') ? '_blank' : undefined}
+                          rel={item.url.startsWith('http') ? 'noopener noreferrer' : undefined}
+                          class="font-medium text-[var(--fg)] transition-colors hover:text-[var(--accent)]"
+                        >
+                          {item.title}
+                          {item.url.startsWith('http') && (
+                            <span class="ml-1 font-mono-meta text-xs text-[var(--fg-faint)]">↗</span>
+                          )}
+                        </a>
+                      ) : (
+                        <span class="font-medium text-[var(--fg)]">{item.title}</span>
+                      )}
+                    </div>
+                    <p class="mt-1 text-sm text-[var(--fg-muted)]">{item.summary}</p>
+                  </div>
+
+                  <div class="flex shrink-0 flex-wrap gap-1.5">
+                    {item.stack.map((tech) => (
+                      <span class="rounded border border-[var(--border)] bg-[var(--bg)] px-1.5 py-0.5 font-mono-meta text-[11px] text-[var(--fg-faint)]">
+                        {tech}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              </li>
+            ))
+          }
+        </ul>
+      </div>
+    </section>
+  </div>
+</BaseLayout>

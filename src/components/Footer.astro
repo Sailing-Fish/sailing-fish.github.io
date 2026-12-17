@@ -1,0 +1,39 @@
+---
+import { SITE } from '@/data/site';
+
+const year = new Date().getFullYear();
+---
+
+<footer class="mt-24 border-t border-[var(--border)] bg-[var(--bg-elevated)]/45">
+  <div
+    class="mx-auto flex max-w-5xl flex-col gap-4 px-5 py-9 text-xs text-[var(--fg-muted)] sm:flex-row sm:items-center sm:justify-between sm:px-8"
+  >
+    <div class="flex items-center gap-3">
+      <span class="font-serif-display text-sm text-[var(--fg)]">{SITE.brand}</span>
+      <span class="text-[var(--border-strong)]">/</span>
+      <span class="font-mono-meta">© {year} {SITE.name} · SZTU</span>
+    </div>
+
+    <div class="flex flex-wrap items-center gap-5 font-mono-meta">
+      <a
+        href={SITE.links.github}
+        target="_blank"
+        rel="noopener noreferrer"
+        class="transition-colors hover:text-[var(--accent)]"
+      >
+        GitHub
+      </a>
+      <a
+        href={SITE.links.x}
+        target="_blank"
+        rel="noopener noreferrer"
+        class="transition-colors hover:text-[var(--accent)]"
+      >
+        X
+      </a>
+      <a href={SITE.links.email} class="transition-colors hover:text-[var(--accent)]">
+        Email
+      </a>
+    </div>
+  </div>
+</footer>

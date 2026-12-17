@@ -1,0 +1,196 @@
+---
+import { SITE } from '@/data/site';
+
+interface Props {
+  transparentTop?: boolean;
+}
+
+const { transparentTop = false } = Astro.props;
+const pathname = Astro.url.pathname;
+
+function isActive(href: string): boolean {
+  if (href === '/') return pathname === '/';
+  return pathname === href || pathname.startsWith(`${href}/`);
+}
+---
+
+<header
+  id="site-header"
+  data-transparent-top={transparentTop ? 'true' : 'false'}
+  class:list={[
+    'sticky top-0 z-40 w-full transition-[background-color,border-color,backdrop-filter] duration-200',
+    transparentTop
+      ? 'border-b border-transparent bg-transparent'
+      : 'border-b border-[var(--border)] bg-[var(--bg)]/88 backdrop-blur-md',
+  ]}
+>
+  <div class="mx-auto flex h-14 max-w-5xl items-center justify-between px-5 sm:px-8">
+    <!-- Brand -->
+    <a
+      href="/"
+      class="group inline-flex items-center gap-1.5 font-serif-display text-[1.28rem] font-medium tracking-tight text-[var(--fg)] transition-colors hover:text-[var(--accent)]"
+      aria-label="回到首页"
+    >
+      <svg
+        class="h-3.5 w-3.5 text-[var(--accent)] transition-transform duration-300 group-hover:translate-x-0.5"
+        viewBox="0 0 16 16"
+        fill="currentColor"
+        aria-hidden="true"
+      >
+        <path d="M14.5 8 2.5 2.5 5.4 8l-2.9 5.5L14.5 8Z" />
+      </svg>
+      <span>Sailing<span class="text-[var(--signal)]">.</span></span>
+    </a>
+
+    <!-- Desktop Nav -->
+    <nav class="hidden items-center gap-7 sm:flex" aria-label="主导航">
+      {
+        SITE.nav.map((item) => {
+          const active = isActive(item.href);
+          return (
+            <a
+              href={item.href}
+              class:list={[
+                'relative py-1 text-[0.9rem] transition-colors',
+                active
+                  ? 'font-medium text-[var(--fg)]'
+                  : 'text-[var(--fg-muted)] hover:text-[var(--fg)]',
+              ]}
+            >
+              {item.label}
+              {active && (
+                <span class="absolute inset-x-0 -bottom-[17px] h-[2px] bg-[var(--signal)]" />
+              )}
+            </a>
+          );
+        })
+      }
+    </nav>
+
+    <!-- Actions -->
+    <div class="flex items-center gap-2">
+      <button
+        type="button"
+        id="open-search-btn"
+        aria-label="站内搜索"
+        class="inline-flex h-8 items-center gap-2 rounded-md border border-[var(--border)] bg-[var(--bg-card)]/75 px-3 text-xs text-[var(--fg-muted)] backdrop-blur-xs transition-colors hover:border-[var(--border-strong)] hover:text-[var(--fg)] cursor-pointer"
+      >
+        <svg class="h-3.5 w-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+          <circle cx="11" cy="11" r="7" />
+          <path d="m20 20-3.5-3.5" stroke-linecap="round" />
+        </svg>
+        <span class="hidden font-mono-meta text-[11px] tracking-wide sm:inline">⌘ K</span>
+      </button>
+
+      <button
+        type="button"
+        id="theme-toggle-btn"
+        aria-label="切换深浅色主题"
+        class="inline-flex h-8 w-8 items-center justify-center rounded-md border border-[var(--border)] bg-[var(--bg-card)]/75 text-[var(--fg-muted)] backdrop-blur-xs transition-colors hover:border-[var(--border-strong)] hover:text-[var(--fg)] cursor-pointer"
+      >
+        <svg
+          class="hidden h-4 w-4 dark:block"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.75"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <circle cx="12" cy="12" r="4" />
+          <path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32 1.41-1.41" />
+        </svg>
+        <svg
+          class="block h-4 w-4 dark:hidden"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.75"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />
+        </svg>
+      </button>
+
+      <button
+        type="button"
+        id="mobile-menu-btn"
+        aria-label="展开导航菜单"
+        aria-expanded="false"
+        class="inline-flex h-8 w-8 items-center justify-center rounded-md border border-[var(--border)] bg-[var(--bg-card)]/75 text-[var(--fg-muted)] sm:hidden cursor-pointer"
+      >
+        <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+          <path d="M4 7h16M4 12h16M4 17h16" />
+        </svg>
+      </button>
+    </div>
+  </div>
+
+  <!-- Mobile Nav Drawer -->
+  <nav
+    id="mobile-menu"
+    class="hidden border-t border-[var(--border)] bg-[var(--bg)] px-5 py-3 sm:hidden"
+    aria-label="移动端导航"
+  >
+    <div class="flex flex-col gap-1">
+      {
+        SITE.nav.map((item) => {
+          const active = isActive(item.href);
+          return (
+            <a
+              href={item.href}
+              class:list={[
+                'rounded-md px-2.5 py-2 text-sm transition-colors',
+                active
+                  ? 'bg-[var(--bg-card)] font-medium text-[var(--fg)]'
+                  : 'text-[var(--fg-muted)] hover:bg-[var(--bg-card)] hover:text-[var(--fg)]',
+              ]}
+            >
+              {item.label}
+            </a>
+          );
+        })
+      }
+    </div>
+  </nav>
+</header>
+
+<script is:inline>
+  (function () {
+    const header = document.getElementById('site-header');
+    if (header && header.dataset.transparentTop === 'true') {
+      const syncHeader = () => {
+        const scrolled = window.scrollY > 24;
+        header.classList.toggle('border-transparent', !scrolled);
+        header.classList.toggle('bg-transparent', !scrolled);
+        header.classList.toggle('border-[var(--border)]', scrolled);
+        header.classList.toggle('bg-[var(--bg)]/88', scrolled);
+        header.classList.toggle('backdrop-blur-md', scrolled);
+      };
+      syncHeader();
+      window.addEventListener('scroll', syncHeader, { passive: true });
+    }
+
+    const themeBtn = document.getElementById('theme-toggle-btn');
+    themeBtn?.addEventListener('click', (e) => {
+      const root = document.documentElement;
+      const nextDark = !root.classList.contains('dark');
+      root.classList.toggle('dark', nextDark);
+      localStorage.setItem('sailing-theme', nextDark ? 'dark' : 'light');
+      window.dispatchEvent(
+        new CustomEvent('themechange', {
+          detail: { dark: nextDark, x: e.clientX, y: e.clientY },
+        })
+      );
+    });
+
+    const menuBtn = document.getElementById('mobile-menu-btn');
+    const menu = document.getElementById('mobile-menu');
+    menuBtn?.addEventListener('click', () => {
+      const isOpen = !menu?.classList.contains('hidden');
+      menu?.classList.toggle('hidden', isOpen);
+      menuBtn.setAttribute('aria-expanded', String(!isOpen));
+    });
+  })();
+</script>

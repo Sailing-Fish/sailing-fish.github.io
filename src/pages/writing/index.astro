@@ -1,0 +1,347 @@
+---
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import { SITE } from '@/data/site';
+import {
+  getPublishedPosts,
+  groupPostsByYear,
+  getSeriesGroups,
+  formatMonthDay,
+  estimateReadingTime,
+} from '@/utils/content';
+
+const posts = await getPublishedPosts();
+const grouped = groupPostsByYear(posts);
+const seriesList = getSeriesGroups(posts);
+
+const categories = ['全部', '笔记', '复盘', '感悟', '研究'];
+
+// Dynamically compute tag frequency from all published posts (high-frequency first)
+const tagCountMap = new Map<string, number>();
+for (const post of posts) {
+  for (const tag of post.data.tags) {
+    tagCountMap.set(tag, (tagCountMap.get(tag) ?? 0) + 1);
+  }
+}
+
+const sortedTags = Array.from(tagCountMap.entries())
+  .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+  .map(([name, count]) => ({ name, count }));
+
+const TOP_TAG_LIMIT = 6;
+const topTags = sortedTags.slice(0, TOP_TAG_LIMIT);
+const extraTags = sortedTags.slice(TOP_TAG_LIMIT);
+---
+
+<BaseLayout title={`Writing — ${SITE.brand}`} description="Sailing 的技术笔记、项目复盘、研究记录与阶段感悟。">
+  <div class="mx-auto max-w-5xl px-5 sm:px-8">
+    <!-- Page Header -->
+    <header class="max-w-2xl">
+      <div class="flex items-center gap-2 font-mono-meta text-xs tracking-wider uppercase text-[var(--accent)]">
+        <span class="inline-block h-1.5 w-1.5 rounded-full bg-[var(--signal)]"></span>
+        <span id="archive-count-label" data-total={posts.length}>
+          Archive · {posts.length} Posts
+        </span>
+      </div>
+      <h1 class="mt-3 font-serif-display text-3xl font-medium tracking-tight text-[var(--fg)] sm:text-4xl">
+        Writing
+      </h1>
+      <p class="mt-3 text-[0.97rem] leading-relaxed text-[var(--fg-muted)]">
+        记录 Robotics & AI 的学习过程、踩坑复盘与阶段性思考。支持按类型筛选及高频标签多选。
+      </p>
+    </header>
+
+    <!-- Series Section -->
+    {
+      seriesList.length > 0 && (
+        <section class="mt-10" aria-labelledby="series-heading">
+          <h2
+            id="series-heading"
+            class="font-mono-meta text-xs tracking-wider uppercase text-[var(--fg-muted)]"
+          >
+            Series · 系列专栏
+          </h2>
+
+          <div class="mt-4 grid gap-4 sm:grid-cols-2">
+            {seriesList.map((series) => (
+              <div class="surface-card rounded-xl p-5">
+                <div class="flex items-baseline justify-between gap-2">
+                  <h3 class="font-serif-display text-lg font-medium text-[var(--fg)]">
+                    {series.name}
+                  </h3>
+                  <span class="font-mono-meta text-[11px] text-[var(--signal)]">
+                    {series.posts.length} 篇
+                  </span>
+                </div>
+                <ol class="mt-3 space-y-1.5 text-sm">
+                  {series.posts.map((p, idx) => (
+                    <li class="flex items-baseline gap-2.5">
+                      <span class="font-mono-meta text-[11px] text-[var(--fg-faint)]">
+                        {String(p.data.seriesOrder ?? idx + 1).padStart(2, '0')}
+                      </span>
+                      <a
+                        href={`/writing/${p.id}`}
+                        class="text-[var(--fg-muted)] transition-colors hover:text-[var(--accent)]"
+                      >
+                        {p.data.title}
+                      </a>
+                    </li>
+                  ))}
+                </ol>
+              </div>
+            ))}
+          </div>
+        </section>
+      )
+    }
+
+    <!-- Category & Dynamic Multi-Select High-Frequency Tags -->
+    <section
+      class="mt-12 rounded-xl border border-[var(--border)] bg-[var(--bg-card)]/75 p-4 sm:p-5"
+      aria-label="文章筛选"
+    >
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-2">
+          {
+            categories.map((cat, idx) => (
+              <button
+                type="button"
+                data-filter-category={cat}
+                class:list={[
+                  'filter-cat-btn rounded-md px-3 py-1 font-mono-meta text-xs transition-colors cursor-pointer',
+                  idx === 0
+                    ? 'bg-[var(--fg)] text-[var(--bg)]'
+                    : 'border border-[var(--border)] bg-[var(--bg)] text-[var(--fg-muted)] hover:border-[var(--border-strong)] hover:text-[var(--fg)]',
+                ]}
+              >
+                {cat}
+              </button>
+            ))
+          }
+        </div>
+
+        <button
+          type="button"
+          id="clear-filters-btn"
+          class="hidden font-mono-meta text-xs text-[var(--signal)] underline decoration-[var(--signal)]/40 underline-offset-4 transition-opacity hover:opacity-80 cursor-pointer"
+        >
+          清空筛选
+        </button>
+      </div>
+
+      {
+        sortedTags.length > 0 && (
+          <div class="mt-3.5 border-t border-[var(--border)]/70 pt-3.5">
+            <div class="flex flex-wrap items-center gap-1.5">
+              <span class="mr-1 font-mono-meta text-[11px] text-[var(--fg-faint)]">
+                高频标签（可多选）:
+              </span>
+              {topTags.map(({ name, count }) => (
+                <button
+                  type="button"
+                  data-filter-tag={name}
+                  class="filter-tag-btn inline-flex items-center gap-1 rounded-md border border-[var(--border)] bg-[var(--bg)] px-2 py-0.5 font-mono-meta text-[11px] text-[var(--fg-muted)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--fg)] cursor-pointer"
+                >
+                  <span>#{name}</span>
+                  <span class="text-[10px] opacity-65">{count}</span>
+                </button>
+              ))}
+
+              {extraTags.length > 0 && (
+                <>
+                  <span id="extra-tags-wrap" class="hidden contents">
+                    {extraTags.map(({ name, count }) => (
+                      <button
+                        type="button"
+                        data-filter-tag={name}
+                        class="filter-tag-btn inline-flex items-center gap-1 rounded-md border border-[var(--border)] bg-[var(--bg)] px-2 py-0.5 font-mono-meta text-[11px] text-[var(--fg-muted)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--fg)] cursor-pointer"
+                      >
+                        <span>#{name}</span>
+                        <span class="text-[10px] opacity-65">{count}</span>
+                      </button>
+                    ))}
+                  </span>
+                  <button
+                    type="button"
+                    id="toggle-extra-tags-btn"
+                    data-extra-count={extraTags.length}
+                    class="rounded-md px-2 py-0.5 font-mono-meta text-[11px] text-[var(--accent)] transition-colors hover:bg-[var(--accent-soft)] cursor-pointer"
+                  >
+                    + 展开其余 {extraTags.length} 个
+                  </button>
+                </>
+              )}
+            </div>
+          </div>
+        )
+      }
+    </section>
+
+    <!-- Year-grouped Posts -->
+    <div id="posts-archive" class="mt-10 space-y-12">
+      {
+        grouped.map(({ year, posts: yearPosts }) => (
+          <section class="year-group" data-year={year}>
+            <h2 class="font-mono-meta text-xs font-medium tracking-widest text-[var(--fg-faint)]">
+              {year}
+            </h2>
+            <ul class="mt-3 divide-y divide-[var(--border)]/65 border-t border-[var(--border)]">
+              {yearPosts.map((post) => {
+                const minutes = estimateReadingTime(post.body);
+                return (
+                  <li
+                    class="post-row"
+                    data-category={post.data.category}
+                    data-tags={post.data.tags.join(',')}
+                  >
+                    <a
+                      href={`/writing/${post.id}`}
+                      class="writing-row-link group flex flex-col gap-1.5 px-2.5 py-4 sm:flex-row sm:items-baseline sm:justify-between sm:gap-6"
+                    >
+                      <div class="flex flex-col gap-1 sm:flex-row sm:items-baseline sm:gap-4">
+                        <div class="flex items-center gap-2">
+                          <svg
+                            class="writing-row-dart h-3 w-3 shrink-0 text-[var(--signal)]"
+                            viewBox="0 0 16 16"
+                            fill="currentColor"
+                            aria-hidden="true"
+                          >
+                            <path d="M14.5 8 2.5 2.5 5.4 8l-2.9 5.5L14.5 8Z" />
+                          </svg>
+                          <time
+                            datetime={post.data.date.toISOString()}
+                            class="w-12 shrink-0 font-mono-meta text-xs text-[var(--fg-faint)]"
+                          >
+                            {formatMonthDay(post.data.date)}
+                          </time>
+                        </div>
+                        <div>
+                          <span class="text-[1rem] font-medium text-[var(--fg)] transition-colors group-hover:text-[var(--accent)]">
+                            {post.data.title}
+                          </span>
+                          <p class="mt-0.5 line-clamp-1 text-xs text-[var(--fg-muted)]">
+                            {post.data.description}
+                          </p>
+                        </div>
+                      </div>
+
+                      <div class="flex shrink-0 items-center gap-2.5 font-mono-meta text-[11px] text-[var(--fg-faint)]">
+                        {post.data.series && (
+                          <span class="rounded border border-[var(--border)] bg-[var(--bg-card)] px-1.5 py-0.5 text-[var(--fg-muted)]">
+                            {post.data.series}
+                          </span>
+                        )}
+                        <span>{post.data.category}</span>
+                        <span>·</span>
+                        <span>{minutes} min</span>
+                      </div>
+                    </a>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        ))
+      }
+    </div>
+
+    <p id="empty-filter-msg" class="hidden py-14 text-center text-sm text-[var(--fg-faint)]">
+      当前组合筛选条件下暂无匹配文章。
+    </p>
+  </div>
+</BaseLayout>
+
+<script>
+  function initWritingFilters() {
+    const catBtns = Array.from(document.querySelectorAll<HTMLButtonElement>('.filter-cat-btn'));
+    const tagBtns = Array.from(document.querySelectorAll<HTMLButtonElement>('.filter-tag-btn'));
+    const rows = Array.from(document.querySelectorAll<HTMLLIElement>('.post-row'));
+    const groups = Array.from(document.querySelectorAll<HTMLElement>('.year-group'));
+    const emptyMsg = document.getElementById('empty-filter-msg');
+    const clearBtn = document.getElementById('clear-filters-btn');
+    const countLabel = document.getElementById('archive-count-label');
+    const toggleExtraBtn = document.getElementById('toggle-extra-tags-btn');
+    const extraWrap = document.getElementById('extra-tags-wrap');
+
+    const totalCount = Number(countLabel?.dataset.total || rows.length);
+    let selectedCat = '全部';
+    const selectedTags = new Set<string>();
+    let extraExpanded = false;
+
+    function update() {
+      let visibleTotal = 0;
+
+      rows.forEach((row) => {
+        const cat = row.dataset.category || '';
+        const tags = (row.dataset.tags || '').split(',').filter(Boolean);
+        const matchCat = selectedCat === '全部' || cat === selectedCat;
+        const matchTags = Array.from(selectedTags).every((t) => tags.includes(t));
+        const show = matchCat && matchTags;
+        row.classList.toggle('hidden', !show);
+        if (show) visibleTotal++;
+      });
+
+      groups.forEach((group) => {
+        const hasVisible = group.querySelector('.post-row:not(.hidden)') !== null;
+        group.classList.toggle('hidden', !hasVisible);
+      });
+
+      emptyMsg?.classList.toggle('hidden', visibleTotal > 0);
+
+      const hasActiveFilter = selectedCat !== '全部' || selectedTags.size > 0;
+      clearBtn?.classList.toggle('hidden', !hasActiveFilter);
+
+      if (countLabel) {
+        countLabel.textContent = hasActiveFilter
+          ? `Showing ${visibleTotal} / ${totalCount} Posts`
+          : `Archive · ${totalCount} Posts`;
+      }
+
+      catBtns.forEach((btn) => {
+        const active = btn.dataset.filterCategory === selectedCat;
+        btn.className = active
+          ? 'filter-cat-btn rounded-md px-3 py-1 font-mono-meta text-xs transition-colors cursor-pointer bg-[var(--fg)] text-[var(--bg)]'
+          : 'filter-cat-btn rounded-md px-3 py-1 font-mono-meta text-xs transition-colors cursor-pointer border border-[var(--border)] bg-[var(--bg)] text-[var(--fg-muted)] hover:border-[var(--border-strong)] hover:text-[var(--fg)]';
+      });
+
+      tagBtns.forEach((btn) => {
+        const tag = btn.dataset.filterTag || '';
+        const active = selectedTags.has(tag);
+        btn.className = active
+          ? 'filter-tag-btn inline-flex items-center gap-1 rounded-md border border-[var(--signal)]/50 bg-[var(--signal-soft)] px-2 py-0.5 font-mono-meta text-[11px] text-[var(--signal)] font-medium transition-colors cursor-pointer'
+          : 'filter-tag-btn inline-flex items-center gap-1 rounded-md border border-[var(--border)] bg-[var(--bg)] px-2 py-0.5 font-mono-meta text-[11px] text-[var(--fg-muted)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--fg)] cursor-pointer';
+      });
+    }
+
+    catBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        selectedCat = btn.dataset.filterCategory || '全部';
+        update();
+      });
+    });
+
+    tagBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const t = btn.dataset.filterTag || '';
+        if (!t) return;
+        if (selectedTags.has(t)) selectedTags.delete(t);
+        else selectedTags.add(t);
+        update();
+      });
+    });
+
+    clearBtn?.addEventListener('click', () => {
+      selectedCat = '全部';
+      selectedTags.clear();
+      update();
+    });
+
+    toggleExtraBtn?.addEventListener('click', () => {
+      extraExpanded = !extraExpanded;
+      extraWrap?.classList.toggle('hidden', !extraExpanded);
+      const n = toggleExtraBtn.dataset.extraCount || '';
+      toggleExtraBtn.textContent = extraExpanded ? '收起标签' : `+ 展开其余 ${n} 个`;
+    });
+  }
+
+  initWritingFilters();
+</script>

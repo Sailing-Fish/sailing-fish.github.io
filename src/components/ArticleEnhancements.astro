@@ -1,0 +1,162 @@
+---
+---
+
+<!-- Native Lightbox Dialog -->
+<dialog
+  id="img-lightbox"
+  class="m-auto max-h-[92vh] max-w-[94vw] rounded-lg border border-[var(--border)] bg-[var(--bg)] p-2 shadow-2xl backdrop:bg-black/75 backdrop:backdrop-blur-xs"
+>
+  <figure class="flex flex-col items-center gap-2">
+    <img id="img-lightbox-target" src="" alt="" class="max-h-[82vh] max-w-full rounded object-contain" />
+    <figcaption id="img-lightbox-caption" class="font-mono-meta text-xs text-[var(--fg-muted)]"></figcaption>
+  </figure>
+</dialog>
+
+<script>
+  // 1. Code block language badge + one-click copy
+  function enhanceCodeBlocks() {
+    const blocks = document.querySelectorAll('.prose-editorial pre.astro-code');
+    blocks.forEach((pre) => {
+      const lang = pre.getAttribute('data-language') || 'text';
+      if (lang === 'mermaid') return;
+      if (pre.parentElement?.classList.contains('code-block-wrapper')) return;
+
+      const wrapper = document.createElement('div');
+      wrapper.className = 'code-block-wrapper';
+
+      const header = document.createElement('div');
+      header.className = 'code-block-header';
+
+      const langLabel = document.createElement('span');
+      langLabel.textContent = lang;
+
+      const copyBtn = document.createElement('button');
+      copyBtn.type = 'button';
+      copyBtn.className = 'code-copy-btn';
+      copyBtn.textContent = 'Copy';
+
+      copyBtn.addEventListener('click', async () => {
+        const code = pre.textContent || '';
+        let ok = false;
+        try {
+          if (navigator.clipboard && window.isSecureContext) {
+            await navigator.clipboard.writeText(code);
+            ok = true;
+          }
+        } catch {
+          ok = false;
+        }
+        if (!ok) {
+          try {
+            const ta = document.createElement('textarea');
+            ta.value = code;
+            ta.style.position = 'fixed';
+            ta.style.opacity = '0';
+            document.body.appendChild(ta);
+            ta.select();
+            ok = document.execCommand('copy');
+            ta.remove();
+          } catch {
+            ok = false;
+          }
+        }
+        copyBtn.textContent = ok ? 'Copied' : 'Failed';
+        setTimeout(() => {
+          copyBtn.textContent = 'Copy';
+        }, 1600);
+      });
+
+      header.appendChild(langLabel);
+      header.appendChild(copyBtn);
+
+      pre.parentNode?.insertBefore(wrapper, pre);
+      wrapper.appendChild(header);
+      wrapper.appendChild(pre);
+    });
+  }
+
+  // 2. Lazy Mermaid diagram rendering (with theme reactivity)
+  async function enhanceMermaid() {
+    const mermaidPres = Array.from(
+      document.querySelectorAll('.prose-editorial pre[data-language="mermaid"]')
+    );
+    if (mermaidPres.length === 0) return;
+
+    const containers: Array<{ el: HTMLDivElement; source: string }> = [];
+    mermaidPres.forEach((pre) => {
+      const source = pre.textContent?.trim() || '';
+      const box = document.createElement('div');
+      box.className = 'mermaid-container';
+      pre.replaceWith(box);
+      containers.push({ el: box, source });
+    });
+
+    const { default: mermaid } = await import('mermaid');
+
+    async function renderAll() {
+      const isDark = document.documentElement.classList.contains('dark');
+      mermaid.initialize({
+        startOnLoad: false,
+        theme: isDark ? 'dark' : 'neutral',
+        fontFamily: 'IBM Plex Sans, Noto Sans SC, sans-serif',
+        themeVariables: isDark
+          ? {
+              primaryColor: '#192230',
+              primaryBorderColor: '#6EBAD4',
+              primaryTextColor: '#E7ECF2',
+              lineColor: '#6EBAD4',
+              background: '#121923',
+            }
+          : {
+              primaryColor: '#F3F1EA',
+              primaryBorderColor: '#185A73',
+              primaryTextColor: '#171A1F',
+              lineColor: '#185A73',
+              background: '#FAF9F5',
+            },
+      });
+
+      for (let i = 0; i < containers.length; i++) {
+        const { el, source } = containers[i];
+        try {
+          const id = `mermaid-svg-${i}-${Date.now()}`;
+          const { svg } = await mermaid.render(id, source);
+          el.innerHTML = svg;
+        } catch (err) {
+          el.textContent = `Mermaid 渲染失败: ${String(err)}`;
+        }
+      }
+    }
+
+    await renderAll();
+    window.addEventListener('themechange', () => {
+      renderAll();
+    });
+  }
+
+  // 3. Image Lightbox
+  function enhanceLightbox() {
+    const dialog = document.getElementById('img-lightbox') as HTMLDialogElement | null;
+    const target = document.getElementById('img-lightbox-target') as HTMLImageElement | null;
+    const caption = document.getElementById('img-lightbox-caption');
+    if (!dialog || !target) return;
+
+    document.querySelectorAll('.prose-editorial img').forEach((img) => {
+      img.addEventListener('click', () => {
+        const el = img as HTMLImageElement;
+        target.src = el.currentSrc || el.src;
+        target.alt = el.alt;
+        if (caption) caption.textContent = el.alt || '';
+        dialog.showModal();
+      });
+    });
+
+    dialog.addEventListener('click', (e) => {
+      if (e.target === dialog || e.target === target) dialog.close();
+    });
+  }
+
+  enhanceCodeBlocks();
+  enhanceMermaid();
+  enhanceLightbox();
+</script>

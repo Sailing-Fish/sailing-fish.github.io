@@ -1,0 +1,93 @@
+---
+import '@/styles/global.css';
+import 'katex/dist/katex.min.css';
+import Header from '@/components/Header.astro';
+import Footer from '@/components/Footer.astro';
+import SearchModal from '@/components/SearchModal.astro';
+import FishInteractions from '@/components/FishInteractions.astro';
+import { SITE } from '@/data/site';
+
+interface Props {
+  title?: string;
+  description?: string;
+  ogType?: 'website' | 'article';
+  fullBleedTop?: boolean;
+}
+
+const {
+  title = SITE.title,
+  description = SITE.description,
+  ogType = 'website',
+  fullBleedTop = false,
+} = Astro.props;
+
+const canonicalURL = new URL(Astro.url.pathname, Astro.site ?? SITE.url);
+---
+
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="generator" content={Astro.generator} />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="canonical" href={canonicalURL} />
+
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <meta property="og:type" content={ogType} />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={canonicalURL} />
+    <meta name="twitter:card" content="summary" />
+
+    <!-- Editorial serif + crisp sans + tabular mono -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&family=JetBrains+Mono:wght@400;500&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400&family=Noto+Sans+SC:wght@400;500;600&family=Noto+Serif+SC:wght@500;600;700&display=swap"
+      rel="stylesheet"
+    />
+
+    <!-- Synchronous theme initialization (zero flash) -->
+    <script is:inline>
+      (function () {
+        const stored = localStorage.getItem('sailing-theme');
+        const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+        if (stored === 'dark' || (!stored && prefersDark)) {
+          document.documentElement.classList.add('dark');
+        } else {
+          document.documentElement.classList.remove('dark');
+        }
+      })();
+    </script>
+
+    {
+      SITE.analytics.umamiWebsiteId && (
+        <script
+          defer
+          src={SITE.analytics.umamiScriptUrl}
+          data-website-id={SITE.analytics.umamiWebsiteId}
+        />
+      )
+    }
+    {
+      SITE.analytics.goatcounterCode && (
+        <script
+          data-goatcounter={`https://${SITE.analytics.goatcounterCode}.goatcounter.com/count`}
+          async
+          src="//gc.zgo.at/count.js"
+        />
+      )
+    }
+  </head>
+  <body class="flex flex-col min-h-dvh antialiased">
+    <Header transparentTop={fullBleedTop} />
+    <main class:list={['flex-1', fullBleedTop ? '-mt-14' : 'pt-10 sm:pt-14']}>
+      <slot />
+    </main>
+    <Footer />
+    <SearchModal />
+    <FishInteractions />
+  </body>
+</html>

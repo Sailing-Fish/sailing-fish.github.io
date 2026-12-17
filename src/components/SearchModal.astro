@@ -1,0 +1,221 @@
+---
+---
+
+<dialog
+  id="search-dialog"
+  class="m-auto w-[min(92vw,36rem)] rounded-xl border border-[var(--border-strong)] bg-[var(--bg)] p-0 text-[var(--fg)] shadow-2xl backdrop:bg-black/45 backdrop:backdrop-blur-xs"
+>
+  <div class="flex items-center gap-3 border-b border-[var(--border)] px-4 py-3">
+    <svg class="h-4 w-4 shrink-0 text-[var(--fg-faint)]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+      <circle cx="11" cy="11" r="7" />
+      <path d="m20 20-3.5-3.5" stroke-linecap="round" />
+    </svg>
+    <input
+      id="search-input"
+      type="search"
+      placeholder="搜索文章、项目、标签或关键词..."
+      autocomplete="off"
+      class="w-full bg-transparent text-sm text-[var(--fg)] placeholder:text-[var(--fg-faint)] focus:outline-none"
+    />
+    <kbd class="rounded border border-[var(--border)] px-1.5 py-0.5 font-mono-meta text-[10px] text-[var(--fg-faint)]">
+      ESC
+    </kbd>
+  </div>
+
+  <div id="search-results" class="max-h-[60vh] overflow-y-auto p-2">
+    <p class="px-3 py-6 text-center text-xs text-[var(--fg-faint)]">
+      输入关键词开始检索（支持文章标题、正文、项目与标签）
+    </p>
+  </div>
+
+  <div class="flex items-center justify-between border-t border-[var(--border)] bg-[var(--bg-elevated)]/60 px-4 py-2 font-mono-meta text-[11px] text-[var(--fg-faint)]">
+    <span>↑↓ 选择 · Enter 打开</span>
+    <span id="search-engine-badge">static index</span>
+  </div>
+</dialog>
+
+<script is:inline>
+  (function () {
+    const dialog = document.getElementById('search-dialog');
+    const input = document.getElementById('search-input');
+    const resultsEl = document.getElementById('search-results');
+    const openBtn = document.getElementById('open-search-btn');
+    const engineBadge = document.getElementById('search-engine-badge');
+
+    if (!dialog || !input || !resultsEl) return;
+
+    let pagefind = null;
+    let fallbackIndex = null;
+    let activeIdx = -1;
+    let currentItems = [];
+
+    async function ensureEngine() {
+      if (pagefind || fallbackIndex) return;
+      try {
+        // Production Pagefind index (generated at build time)
+        const mod = await import('/pagefind/pagefind.js');
+        if (mod && typeof mod.search === 'function') {
+          await mod.init();
+          pagefind = mod;
+          if (engineBadge) engineBadge.textContent = 'pagefind';
+          return;
+        }
+      } catch (_) {
+        // Dev mode fallback
+      }
+      try {
+        const res = await fetch('/search-index.json');
+        if (res.ok) {
+          fallbackIndex = await res.json();
+          if (engineBadge) engineBadge.textContent = 'local index';
+        }
+      } catch (_) {
+        fallbackIndex = [];
+      }
+    }
+
+    function openSearch() {
+      dialog.showModal();
+      input.focus();
+      input.select();
+      ensureEngine();
+    }
+
+    function closeSearch() {
+      if (dialog.open) dialog.close();
+    }
+
+    openBtn?.addEventListener('click', openSearch);
+
+    dialog.addEventListener('click', (e) => {
+      if (e.target === dialog) closeSearch();
+    });
+
+    window.addEventListener('keydown', (e) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        if (dialog.open) closeSearch();
+        else openSearch();
+      }
+    });
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function renderItems(items) {
+      currentItems = items;
+      activeIdx = items.length > 0 ? 0 : -1;
+
+      if (items.length === 0) {
+        resultsEl.innerHTML =
+          '<p class="px-3 py-8 text-center text-xs text-[var(--fg-faint)]">没有找到匹配的内容</p>';
+        return;
+      }
+
+      resultsEl.innerHTML = items
+        .map(
+          (item, i) => `
+        <a
+          href="${escapeHtml(item.url)}"
+          data-idx="${i}"
+          class="search-result-item block rounded-lg px-3 py-2.5 transition-colors ${
+            i === 0 ? 'bg-[var(--bg-elevated)]' : 'hover:bg-[var(--bg-elevated)]'
+          }"
+        >
+          <div class="flex items-center justify-between gap-3">
+            <span class="font-medium text-sm text-[var(--fg)]">${escapeHtml(item.title)}</span>
+            ${
+              item.meta
+                ? `<span class="shrink-0 font-mono-meta text-[11px] text-[var(--fg-faint)]">${escapeHtml(item.meta)}</span>`
+                : ''
+            }
+          </div>
+          ${
+            item.excerpt
+              ? `<p class="mt-1 line-clamp-2 text-xs leading-relaxed text-[var(--fg-muted)]">${item.excerpt}</p>`
+              : ''
+          }
+        </a>`
+        )
+        .join('');
+    }
+
+    function updateHighlight() {
+      const nodes = resultsEl.querySelectorAll('.search-result-item');
+      nodes.forEach((node, idx) => {
+        if (idx === activeIdx) {
+          node.classList.add('bg-[var(--bg-elevated)]');
+          node.scrollIntoView({ block: 'nearest' });
+        } else {
+          node.classList.remove('bg-[var(--bg-elevated)]');
+        }
+      });
+    }
+
+    let timer = null;
+    input.addEventListener('input', () => {
+      clearTimeout(timer);
+      const q = input.value.trim();
+      if (!q) {
+        currentItems = [];
+        activeIdx = -1;
+        resultsEl.innerHTML =
+          '<p class="px-3 py-6 text-center text-xs text-[var(--fg-faint)]">输入关键词开始检索（支持文章标题、正文、项目与标签）</p>';
+        return;
+      }
+
+      timer = setTimeout(async () => {
+        await ensureEngine();
+        if (pagefind) {
+          const search = await pagefind.search(q);
+          const sliced = search.results.slice(0, 8);
+          const data = await Promise.all(sliced.map((r) => r.data()));
+          renderItems(
+            data.map((d) => ({
+              url: d.url,
+              title: d.meta?.title || d.url,
+              meta: d.meta?.type || '',
+              excerpt: d.excerpt || '',
+            }))
+          );
+        } else if (fallbackIndex) {
+          const lower = q.toLowerCase();
+          const matched = fallbackIndex
+            .filter((item) => {
+              const hay = `${item.title} ${item.description} ${item.tags.join(' ')} ${item.excerpt}`.toLowerCase();
+              return hay.includes(lower);
+            })
+            .slice(0, 8)
+            .map((item) => ({
+              url: item.url,
+              title: item.title,
+              meta: item.meta,
+              excerpt: escapeHtml(item.description || item.excerpt),
+            }));
+          renderItems(matched);
+        }
+      }, 120);
+    });
+
+    input.addEventListener('keydown', (e) => {
+      if (currentItems.length === 0) return;
+      if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        activeIdx = (activeIdx + 1) % currentItems.length;
+        updateHighlight();
+      } else if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        activeIdx = (activeIdx - 1 + currentItems.length) % currentItems.length;
+        updateHighlight();
+      } else if (e.key === 'Enter' && activeIdx >= 0) {
+        e.preventDefault();
+        window.location.href = currentItems[activeIdx].url;
+      }
+    });
+  })();
+</script>
